@@ -1,0 +1,712 @@
+================================================================================
+GLITSGLAM DATABASE SCHEMA
+Generated: April 23, 2026
+================================================================================
+
+This document provides a complete schema overview of the Glitsglam rental
+management system database. The system manages gown rentals, categories, products,
+customers, payments, and rental tracking.
+
+================================================================================
+SYSTEM TABLES (Laravel Framework)
+================================================================================
+
+TABLE: users
+Purpose: System users with authentication and role-based access
+Primary Key: id (auto-increment)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - name: VARCHAR(255) NOT NULL
+  - email: VARCHAR(255) UNIQUE NOT NULL
+  - role: ENUM('customer', 'admin', 'attendant', 'cashier') DEFAULT 'customer'
+  - email_verified_at: TIMESTAMP NULLABLE
+  - password: VARCHAR(255) NOT NULL
+  - remember_token: VARCHAR(100) NULLABLE
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Indexes:
+  - Primary: id
+  - Unique: email
+Notes:
+  - Four role types available: customer, admin, attendant, cashier
+  - Default role is 'customer'
+
+TABLE: password_reset_tokens
+Purpose: Token storage for password reset functionality
+Primary Key: email (VARCHAR(255))
+Columns:
+  - email: VARCHAR(255) PRIMARY KEY
+  - token: VARCHAR(255) NOT NULL
+  - created_at: TIMESTAMP NULLABLE
+Notes:
+  - Laravel framework table for password reset process
+
+TABLE: sessions
+Purpose: Session management for logged-in users
+Primary Key: id (VARCHAR(255))
+Columns:
+  - id: VARCHAR(255) PRIMARY KEY
+  - user_id: BIGINT UNSIGNED NULLABLE INDEXED
+  - ip_address: VARCHAR(45) NULLABLE
+  - user_agent: TEXT NULLABLE
+  - payload: LONGTEXT NOT NULL
+  - last_activity: INTEGER INDEXED
+Indexes:
+  - Primary: id
+  - Index: user_id
+  - Index: last_activity
+Foreign Keys:
+  - user_id → users.id (implicit)
+Notes:
+  - Stores user session data during active login sessions
+
+TABLE: cache
+Purpose: Cache key-value storage for application caching
+Primary Key: key (VARCHAR(255))
+Columns:
+  - key: VARCHAR(255) PRIMARY KEY
+  - value: MEDIUMTEXT NOT NULL
+  - expiration: INTEGER INDEXED
+Indexes:
+  - Primary: key
+  - Index: expiration
+Notes:
+  - Used for application performance caching
+
+TABLE: cache_locks
+Purpose: Distributed locking mechanism for cache operations
+Primary Key: key (VARCHAR(255))
+Columns:
+  - key: VARCHAR(255) PRIMARY KEY
+  - owner: VARCHAR(255) NOT NULL
+  - expiration: INTEGER INDEXED
+Indexes:
+  - Primary: key
+  - Index: expiration
+Notes:
+  - Prevents race conditions in cache operations
+
+TABLE: jobs
+Purpose: Queue jobs for background processing
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - queue: VARCHAR(255) INDEXED
+  - payload: LONGTEXT NOT NULL
+  - attempts: TINYINT UNSIGNED NOT NULL
+  - reserved_at: INTEGER UNSIGNED NULLABLE
+  - available_at: INTEGER UNSIGNED NOT NULL
+  - created_at: INTEGER UNSIGNED NOT NULL
+Indexes:
+  - Primary: id
+  - Index: queue
+Notes:
+  - Stores queued jobs for background execution
+
+TABLE: job_batches
+Purpose: Groups related jobs together into batches
+Primary Key: id (VARCHAR(255))
+Columns:
+  - id: VARCHAR(255) PRIMARY KEY
+  - name: VARCHAR(255) NOT NULL
+  - total_jobs: INTEGER NOT NULL
+  - pending_jobs: INTEGER NOT NULL
+  - failed_jobs: INTEGER NOT NULL
+  - failed_job_ids: LONGTEXT NOT NULL
+  - options: MEDIUMTEXT NULLABLE
+  - cancelled_at: INTEGER NULLABLE
+  - created_at: INTEGER NOT NULL
+  - finished_at: INTEGER NULLABLE
+Notes:
+  - Manages batch operations for related jobs
+
+TABLE: failed_jobs
+Purpose: Logs jobs that failed during execution
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - uuid: VARCHAR(255) UNIQUE NOT NULL
+  - connection: TEXT NOT NULL
+  - queue: TEXT NOT NULL
+  - payload: LONGTEXT NOT NULL
+  - exception: LONGTEXT NOT NULL
+  - failed_at: TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+Indexes:
+  - Primary: id
+  - Unique: uuid
+Notes:
+  - Tracks and stores details of failed background jobs
+
+================================================================================
+BUSINESS DOMAIN TABLES
+================================================================================
+
+TABLE: categories
+Purpose: Product categories (e.g., "Standard Gown", "Modern Filipiniana")
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - name: VARCHAR(255) NOT NULL
+    Example: "Standard Gown", "Filipiniana", "Evening Wear"
+  - prefix: VARCHAR(255) NOT NULL
+    Example: "GW" (Gown), "FP" (Filipiniana)
+  - default_rental_fee: DECIMAL(10,2) DEFAULT 0
+    The default price for renting items in this category
+  - default_security_deposit: DECIMAL(10,2) DEFAULT 0
+    The default security deposit for items in this category
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Notes:
+  - Prefix is used to generate item codes (e.g., GW-01, GW-02)
+  - Provides default pricing for all products in category
+  - Individual products can override these defaults with custom_rental_fee and custom_security_deposit
+
+TABLE: tag_types
+Purpose: Defines types of attributes that can be applied to products (e.g., Color, Size, Style)
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - name: VARCHAR(255) UNIQUE NOT NULL
+    Example: "color", "size", "style", "condition"
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Indexes:
+  - Primary: id
+  - Unique: name
+Notes:
+  - Supports flexible product attribute system
+  - Examples: color (Red, Blue), size (XS, S, M, L, XL), style (Modern, Traditional)
+
+TABLE: tags
+Purpose: Specific attribute values for products (e.g., "Royal Blue" for color type)
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - name: VARCHAR(255) UNIQUE NOT NULL
+    Example: "Royal Blue", "XL", "Satin", "Modern Filipiniana"
+  - slug: VARCHAR(255) NOT NULL
+    Example: "royal-blue", "xl", "satin"
+  - type: BIGINT UNSIGNED NOT NULL INDEXED
+    Foreign key to tag_types.id
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Indexes:
+  - Primary: id
+  - Unique: name
+Foreign Keys:
+  - type → tag_types.id (CASCADE ON DELETE)
+Notes:
+  - Each tag belongs to one tag type
+  - Tag names must be globally unique (across all types)
+  - Slug is URL-friendly version of the name
+
+TABLE: category_tag_type
+Purpose: Defines which tag types are applicable to each category
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - category_id: BIGINT UNSIGNED NOT NULL
+  - tag_type_id: BIGINT UNSIGNED NOT NULL
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Indexes:
+  - Primary: id
+  - Unique: (category_id, tag_type_id)
+Foreign Keys:
+  - category_id → categories.id (CASCADE ON DELETE)
+  - tag_type_id → tag_types.id (CASCADE ON DELETE)
+Notes:
+  - Maps which tag types apply to which categories
+  - Prevents duplicate category-tag_type associations
+  - Example: "Standard Gown" category can have Color, Size, and Condition tag types
+
+TABLE: products
+Purpose: Individual rental items (gowns, accessories, etc.)
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - item_code: VARCHAR(255) UNIQUE INDEXED NOT NULL
+    Example: "GW-01", "GW-02" (generated from category prefix + number)
+  - name: VARCHAR(255) UNIQUE NOT NULL
+    Example: "Classic White Gown", "Royal Blue Filipiniana"
+  - category_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to categories.id
+  - custom_rental_fee: DECIMAL(10,2) NULLABLE
+    If NULL, uses category default_rental_fee
+  - custom_security_deposit: DECIMAL(10,2) NULLABLE
+    If NULL, uses category default_security_deposit
+  - status: ENUM('available', 'rented', 'maintenance', 'retired') DEFAULT 'available' INDEXED
+    Current physical condition/availability of the item
+  - description: TEXT NULLABLE
+    Details about the product (e.g., "Beaded with Swarovski crystals")
+  - specifics: JSON NULLABLE
+    Additional attributes like size, color, condition (e.g., {"size": "M", "color": "white"})
+  - is_active: BOOLEAN DEFAULT true
+    Soft delete flag
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Indexes:
+  - Primary: id
+  - Unique: item_code
+  - Unique: name
+  - Index: status
+Foreign Keys:
+  - category_id → categories.id (CONSTRAINED)
+Notes:
+  - Item code uses category prefix (e.g., GW-01 for gown)
+  - Status tracks physical availability (available, rented, maintenance, retired)
+  - Supports both default category pricing and custom per-item pricing
+  - Tags (via product_tag table) provide additional attributes
+  - Relationship with product_images for gallery
+
+TABLE: product_images
+Purpose: Image gallery for products (showing items from different angles)
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - product_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to products.id
+  - file_path: VARCHAR(255) NOT NULL
+    Storage path (e.g., "products/GW-01-main.jpg")
+  - thumbnail_path: VARCHAR(255) NULLABLE
+    Optional compressed thumbnail version
+  - is_primary: BOOLEAN DEFAULT false
+    Designates the main "showcase" image
+  - sort_order: INTEGER DEFAULT 0
+    Controls display order in gallery
+  - label: VARCHAR(255) NULLABLE
+    Description (e.g., "Front View", "Close-up of Lace")
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Foreign Keys:
+  - product_id → products.id (CASCADE ON DELETE)
+Notes:
+  - Multiple images per product for 360-degree view
+  - One primary image per product serves as thumbnail
+  - Sort order for gallery arrangement
+
+TABLE: product_tag
+Purpose: Many-to-many junction table linking products to tags
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - product_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to products.id
+  - tag_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to tags.id
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Foreign Keys:
+  - product_id → products.id (CASCADE ON DELETE)
+  - tag_id → tags.id (CASCADE ON DELETE)
+Notes:
+  - Allows products to have multiple attributes (e.g., "Royal Blue" + "XL" + "Satin")
+  - Provides flexible attribute system without rigid column structure
+
+TABLE: customers
+Purpose: Customer contact information and history
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - first_name: VARCHAR(255) INDEXED NOT NULL
+  - last_name: VARCHAR(255) INDEXED NOT NULL
+  - contact_number: VARCHAR(255) NULLABLE
+  - address: VARCHAR(255) NULLABLE
+  - social_media_link: VARCHAR(255) NULLABLE
+    Facebook, Instagram, or other social media profile link
+  - detail_info: JSON NULLABLE
+    Additional customer information in flexible format
+  - is_blacklisted: BOOLEAN DEFAULT false
+    Flag for customers with history of issues
+  - admin_notes: TEXT NULLABLE
+    Staff notes about customer (preferences, issues, etc.)
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Indexes:
+  - Index: first_name
+  - Index: last_name
+Notes:
+  - First and last names are indexed separately for better searching/sorting
+  - Supports flexible additional info via JSON
+  - Blacklist flag allows blocking problem customers
+  - Relationship with rentals (one customer to many rentals)
+
+TABLE: rentals
+Purpose: Main rental transactions
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - customer_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to customers.id
+  - status: ENUM('reserved', 'picked_up', 'returned', 'cancelled', 'completed') DEFAULT 'reserved'
+    Overall rental status tracking
+    - reserved: Customer has reserved items but hasn't picked up
+    - picked_up: Items have been collected
+    - returned: Items returned (may be checking for damage)
+    - cancelled: Rental was cancelled
+    - completed: Fully processed and finalized
+  - pickup_date: DATE NOT NULL
+    When customer will/did pick up items
+  - return_date: DATE NOT NULL
+    When items are due back (typically pickup + 2 days)
+  - actual_returned_at: TIMESTAMP NULLABLE
+    When items were actually returned
+  - internal_notes: TEXT NULLABLE
+    Staff notes about this rental
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Foreign Keys:
+  - customer_id → customers.id (CONSTRAINED)
+Notes:
+  - One rental can contain multiple items (via rental_items table)
+  - Dates apply to entire rental group
+  - Status tracks progression through rental lifecycle
+  - Relationship with rental_items (one rental to many items)
+  - Relationship with payments (one rental to many payments)
+
+TABLE: rental_items
+Purpose: Individual items within a rental (line items)
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - rental_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to rentals.id
+  - product_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to products.id (the actual item being rented)
+  - rental_fee: DECIMAL(10,2) NOT NULL
+    Snapshot of price at time of rental
+    (taken from product.custom_rental_fee or category.default_rental_fee)
+  - security_deposit: DECIMAL(10,2) NOT NULL
+    Snapshot of deposit amount at time of rental
+  - status: ENUM('reserved', 'picked_up', 'returned') DEFAULT 'reserved'
+    Individual item status (might return gown but forget veil)
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Foreign Keys:
+  - rental_id → rentals.id (CASCADE ON DELETE)
+  - product_id → products.id (CONSTRAINED)
+Notes:
+  - Items within a rental can have different status (e.g., one returned, one still out)
+  - Prices are snapshot at rental time (immutable record)
+  - Allows granular tracking of each item in a multi-item rental
+
+TABLE: payments
+Purpose: Payment records and tracking
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - rental_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to rentals.id
+  - amount: DECIMAL(10,2) NOT NULL
+    Payment amount
+  - type: ENUM('downpayment', 'balance', 'security_deposit', 'penalty')
+    Purpose of payment:
+    - downpayment: To lock/secure the reservation
+    - balance: Paid upon pickup
+    - security_deposit: Refundable portion
+    - penalty: Late fees, damage fees, or other charges
+  - method: ENUM('cash', 'gcash', 'bank_transfer') DEFAULT 'cash'
+    Payment method used
+  - reference_number: VARCHAR(255) NULLABLE
+    Transaction reference (for GCash/bank transfers)
+  - notes: TEXT NULLABLE
+    Additional payment details
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Foreign Keys:
+  - rental_id → rentals.id (CASCADE ON DELETE)
+Notes:
+  - Multiple payments per rental (down payment, balance, security deposit, penalties)
+  - Payment type categorizes the purpose
+  - Payment method tracks how money was received
+  - Reference number links to external payment systems
+
+TABLE: rental_requests
+Purpose: Initial customer requests (from website/form) before formal rentals
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - first_name: VARCHAR(255) NOT NULL
+  - last_name: VARCHAR(255) NOT NULL
+  - contact_number: VARCHAR(255) NULLABLE
+  - fb_profile_link: VARCHAR(255) NULLABLE
+    Facebook profile for social verification
+  - item_code_requested: VARCHAR(255) NULLABLE
+    Item code they're interested in (e.g., "GW-01")
+  - requested_pickup_date: DATE NULLABLE
+    When they need the item
+  - images: JSON NULLABLE
+    Images uploaded with request
+  - notes: TEXT NULLABLE
+    Customer notes/requests
+  - status: VARCHAR(255) DEFAULT 'pending'
+    Request processing status:
+    - pending: Awaiting staff review
+    - approved: Approved and moved to draft_rentals/rentals
+    - rejected: Request declined
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Notes:
+  - Raw customer inquiry (before customer account created)
+  - Flexible structure to capture initial information
+  - Can be approved (converted to rental) or rejected
+  - Workflow: rental_request → draft_rental → rental
+
+TABLE: draft_rentals
+Purpose: Temporary rental data before final confirmation
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - data: JSON NOT NULL
+    Stores working information in flexible format
+    Example: {"customer_name": "Maria", "temp_gown_code": "Red Dress", "measurements": "34-28-36"}
+  - status: VARCHAR(255) DEFAULT 'pending'
+    Draft status:
+    - pending: Still being worked on
+    - converted: Converted to official rental
+    - discarded: Abandoned draft
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Notes:
+  - Flexible JSON storage for incomplete rental data
+  - Used during approval/processing workflow
+  - Allows staff to save progress without committing to final rental
+
+TABLE: draft_images
+Purpose: Temporary image storage for draft rentals
+Primary Key: id (BIGINT UNSIGNED)
+Columns:
+  - id: BIGINT UNSIGNED PRIMARY KEY
+  - draft_rental_id: BIGINT UNSIGNED NOT NULL
+    Foreign key to draft_rentals.id
+  - file_path: VARCHAR(255) NOT NULL
+    Path in storage/app/public/tmp/
+  - label: VARCHAR(255) NULLABLE
+    Image description (e.g., "Main", "Back", "Stain-check")
+  - created_at: TIMESTAMP NULLABLE
+  - updated_at: TIMESTAMP NULLABLE
+Foreign Keys:
+  - draft_rental_id → draft_rentals.id (CASCADE ON DELETE)
+Notes:
+  - Stores images during draft phase
+  - Images can help identify items/conditions before finalizing
+
+================================================================================
+RELATIONSHIPS DIAGRAM
+================================================================================
+
+USERS (Multi-role system)
+  ├─ can create RENTALS (staff)
+  └─ can make PAYMENTS (customers/staff)
+
+CATEGORIES (Product grouping)
+  ├─ has many PRODUCTS
+  └─ has many TAG_TYPES (via CATEGORY_TAG_TYPE junction)
+
+TAG_TYPES (Attribute types)
+  ├─ has many TAGS
+  └─ has many CATEGORIES (via CATEGORY_TAG_TYPE junction)
+
+TAGS (Specific attribute values)
+  └─ linked via PRODUCT_TAG to PRODUCTS
+
+PRODUCTS (Rental inventory)
+  ├─ belongs to CATEGORY
+  ├─ has many PRODUCT_IMAGES
+  ├─ has many TAGS (via PRODUCT_TAG junction)
+  └─ has many RENTAL_ITEMS
+
+PRODUCT_IMAGES (Product gallery)
+  └─ belongs to PRODUCT
+
+PRODUCT_TAG (Many-to-many junction)
+  ├─ links PRODUCTS to TAGS
+  └─ (no direct table, just junction)
+
+CUSTOMERS (Customer records)
+  ├─ has many RENTALS
+  └─ has many RENTAL_REQUESTS (implied)
+
+RENTALS (Main transaction)
+  ├─ belongs to CUSTOMER
+  ├─ has many RENTAL_ITEMS
+  ├─ has many PAYMENTS
+  └─ (can be created from DRAFT_RENTAL or RENTAL_REQUEST)
+
+RENTAL_ITEMS (Line items in rental)
+  ├─ belongs to RENTAL
+  └─ belongs to PRODUCT
+
+PAYMENTS (Payment tracking)
+  └─ belongs to RENTAL
+
+RENTAL_REQUESTS (Initial customer inquiry)
+  ├─ can become DRAFT_RENTAL
+  └─ can become RENTAL
+
+DRAFT_RENTALS (Work in progress)
+  ├─ has many DRAFT_IMAGES
+  └─ can become RENTAL
+
+DRAFT_IMAGES (Temporary images)
+  └─ belongs to DRAFT_RENTAL
+
+CATEGORY_TAG_TYPE (Category-TagType junction)
+  ├─ links CATEGORIES to TAG_TYPES
+  └─ defines which tag types apply to each category
+
+================================================================================
+KEY CONSTRAINTS & UNIQUENESS
+================================================================================
+
+UNIQUE CONSTRAINTS:
+  - users.email
+  - products.item_code
+  - products.name
+  - tag_types.name
+  - tags.name
+  - category_tag_type.(category_id, tag_type_id)
+
+INDEXES:
+  - users.email
+  - sessions.user_id
+  - sessions.last_activity
+  - cache.expiration
+  - cache_locks.expiration
+  - jobs.queue
+  - products.item_code
+  - products.status
+  - customers.first_name
+  - customers.last_name
+
+CASCADING DELETES:
+  - tag_types → tags
+  - categories → category_tag_type, category_tag_type → category_tag_type
+  - tag_types → category_tag_type
+  - products → product_images, product_tag
+  - rentals → rental_items, payments
+  - draft_rentals → draft_images
+
+================================================================================
+WORKFLOW FLOWS
+================================================================================
+
+WORKFLOW 1: Customer Request → Rental
+Step 1. RENTAL_REQUEST (customer submits form)
+Step 2. DRAFT_RENTAL (staff reviews and approves)
+Step 3. DRAFT_IMAGES (staff uploads condition/detail photos)
+Step 4. CUSTOMER record created (if new)
+Step 5. RENTAL created (official transaction starts)
+Step 6. RENTAL_ITEMS created (add items to rental)
+Step 7. PAYMENTS recorded (track down payment, balance, etc.)
+Step 8. Rental progresses through: reserved → picked_up → returned → completed
+
+WORKFLOW 2: Direct Rental (no request)
+Step 1. CUSTOMER created/selected
+Step 2. RENTAL created
+Step 3. RENTAL_ITEMS added
+Step 4. PAYMENTS recorded
+Step 5. Rental lifecycle managed
+
+WORKFLOW 3: Payment Processing
+Each RENTAL can have multiple PAYMENT records:
+  - Initial downpayment (locks reservation)
+  - Balance payment (upon pickup)
+  - Security deposit payment
+  - Penalty payments (late fees, damage)
+
+WORKFLOW 4: Product Management
+Step 1. CATEGORY created (e.g., "Standard Gown")
+Step 2. TAG_TYPES assigned to CATEGORY
+Step 3. PRODUCTS created in CATEGORY
+Step 4. TAGS assigned to PRODUCTS (via PRODUCT_TAG)
+Step 5. PRODUCT_IMAGES uploaded for gallery
+
+================================================================================
+IMPORTANT NOTES
+================================================================================
+
+1. PRICING ARCHITECTURE:
+   - Categories have default prices
+   - Products can override with custom prices
+   - Rental items snapshot the price at rental time
+   - This ensures accurate billing even if prices change
+
+2. STATUS TRACKING:
+   - Products have physical status: available, rented, maintenance, retired
+   - Rentals have transaction status: reserved, picked_up, returned, cancelled, completed
+   - Rental items can be independently tracked within a rental
+   - Payments have types that explain purpose: downpayment, balance, security_deposit, penalty
+
+3. FLEXIBLE ATTRIBUTES:
+   - Products use JSON 'specifics' field for things like size, color
+   - Tags provide structured attribute system
+   - This dual approach allows both rigid and flexible data storage
+
+4. CUSTOMER DATA:
+   - Customers are separate from Users (users are system accounts)
+   - Rental requests can start without a customer account
+   - Customer can be created during or after rental request approval
+
+5. DRAFT SYSTEM:
+   - Allows staff to save incomplete work
+   - Draft rentals and images can be refined before finalizing
+   - Prevents loss of work during processing
+
+6. IMAGE MANAGEMENT:
+   - Product images for display/marketing
+   - Draft images for documentation during rental processing
+   - Both support labels for organization
+
+7. MULTIPLE PAYMENT TRACKING:
+   - One rental can have multiple payment records
+   - Payment method tracked (cash, GCash, bank transfer)
+   - Reference numbers for non-cash transactions
+   - Supports penalties and additional charges
+
+================================================================================
+POTENTIAL MIGRATION ISSUES
+================================================================================
+
+1. DEPRECATED TABLE DETECTION:
+   - 'category_tags' table created in migration 2026_03_20_062550
+   - 'category_tag_type' table created in migration 2026_04_16_000000
+   - May be duplicate functionality - verify if both are needed
+   - category_tags.down() drops 'category_tags' but table in up() creates 'category_tagtypes'
+   - RECOMMENDATION: Consolidate to use only 'category_tag_type' table
+
+2. FOREIGN KEY CONSIDERATIONS:
+   - Verify all foreign key constraints are active in database config
+   - CASCADE deletes will delete related records automatically
+
+================================================================================
+TOTAL TABLES: 22
+================================================================================
+
+System/Framework Tables (9):
+  1. users
+  2. password_reset_tokens
+  3. sessions
+  4. cache
+  5. cache_locks
+  6. jobs
+  7. job_batches
+  8. failed_jobs
+
+Business Domain Tables (13):
+  9. categories
+  10. tag_types
+  11. tags
+  12. category_tag_type
+  13. products
+  14. product_images
+  15. product_tag
+  16. customers
+  17. rentals
+  18. rental_items
+  19. payments
+  20. rental_requests
+  21. draft_rentals
+  22. draft_images
+
+================================================================================
