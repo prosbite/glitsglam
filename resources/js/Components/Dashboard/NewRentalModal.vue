@@ -141,7 +141,17 @@
                             <div v-for="(item, index) in form.items" :key="index" class="flex items-start space-x-4">
                                 <div class="w-24">
                                     <label class="block text-xs font-medium text-gray-600">Photo</label>
-                                    <input type="file" accept="image/*" capture="environment" @change="onPhotoChange($event, index)" class="mt-1" />
+                                    <div class="flex items-center space-x-2">
+                                        <input type="file" accept="image/*" capture="environment" @change="onPhotoChange($event, index)" class="mt-1" />
+                                        <button type="button" @click="startCamera(index)" class="ml-2 text-sm bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded">📷</button>
+                                    </div>
+                                    <div v-if="cameraActive && currentCameraIndex === index" class="mt-2">
+                                        <video autoplay playsinline ref="videoRef" class="w-48 h-32 bg-black rounded"></video>
+                                        <div class="mt-2 space-x-2">
+                                            <button type="button" @click="capturePhoto()" class="bg-green-600 text-white px-3 py-1 rounded">Capture</button>
+                                            <button type="button" @click="stopCamera()" class="bg-red-600 text-white px-3 py-1 rounded">Close</button>
+                                        </div>
+                                    </div>
                                     <div v-if="item.photoPreview" class="mt-2">
                                         <img :src="item.photoPreview" class="w-20 h-20 object-cover rounded" />
                                     </div>
@@ -374,7 +384,17 @@
                                         <div v-for="(item, index) in form.items" :key="index" class="flex items-start space-x-4">
                                             <div class="w-24">
                                                 <label class="block text-xs font-medium text-gray-600">Photo</label>
-                                                <input type="file" accept="image/*" capture="environment" @change="onPhotoChange($event, index)" class="mt-1" />
+                                                <div class="flex items-center space-x-2">
+                                                    <input type="file" accept="image/*" capture="environment" @change="onPhotoChange($event, index)" class="mt-1" />
+                                                    <button type="button" @click="startCamera(index)" class="ml-2 text-sm bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded">📷</button>
+                                                </div>
+                                                <div v-if="cameraActive && currentCameraIndex === index" class="mt-2">
+                                                    <video autoplay playsinline ref="videoRef" class="w-48 h-32 bg-black rounded"></video>
+                                                    <div class="mt-2 space-x-2">
+                                                        <button type="button" @click="capturePhoto()" class="bg-green-600 text-white px-3 py-1 rounded">Capture</button>
+                                                        <button type="button" @click="stopCamera()" class="bg-red-600 text-white px-3 py-1 rounded">Close</button>
+                                                    </div>
+                                                </div>
                                                 <div v-if="item.photoPreview" class="mt-2">
                                                     <img :src="item.photoPreview" class="w-20 h-20 object-cover rounded" />
                                                 </div>
@@ -646,6 +666,66 @@ const removePayment = (index) => {
     form.value.payments.splice(index, 1);
 };
 
+// Camera capture state (single camera used for any item at a time)
+const cameraActive = ref(false);
+const videoStream = ref(null);
+const videoRef = ref(null);
+const canvasRef = ref(null);
+const currentCameraIndex = ref(null);
+
+const startCamera = async (index) => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        videoStream.value = stream;
+        cameraActive.value = true;
+        currentCameraIndex.value = index;
+
+        // assign video element after DOM updates
+        setTimeout(() => {
+            if (videoRef.value) {
+                videoRef.value.srcObject = stream;
+            }
+        }, 0);
+    } catch (error) {
+        console.error('Error accessing camera:', error);
+        cameraActive.value = false;
+        currentCameraIndex.value = null;
+        alert('Unable to access camera. Please check permissions.');
+    }
+};
+
+const stopCamera = () => {
+    if (videoStream.value) {
+        videoStream.value.getTracks().forEach(track => track.stop());
+    }
+    videoStream.value = null;
+    cameraActive.value = false;
+    currentCameraIndex.value = null;
+};
+
+const capturePhoto = () => {
+    if (!canvasRef.value || !videoRef.value || currentCameraIndex.value === null) return;
+
+    const videoEl = videoRef.value;
+    const canvasEl = canvasRef.value;
+    const ctx = canvasEl.getContext('2d');
+    canvasEl.width = videoEl.videoWidth;
+    canvasEl.height = videoEl.videoHeight;
+    ctx.drawImage(videoEl, 0, 0);
+
+    canvasEl.toBlob((blob) => {
+        const idx = currentCameraIndex.value;
+        const file = new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        form.value.items[idx].photo = file;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            form.value.items[idx].photoPreview = e.target.result;
+        };
+        reader.readAsDataURL(blob);
+    });
+    stopCamera();
+};
+
 const closeModal = () => {
     closeDropdowns();
     emit('close');
@@ -702,6 +782,7 @@ const resetForm = () => {
     lastNameResults.value = [];
     showFirstNameDropdown.value = false;
     showLastNameDropdown.value = false;
+    stopCamera();
 };
 
 // Reset form when modal is closed
@@ -711,3 +792,5 @@ watch(() => props.showModal, (newVal) => {
     }
 });
 </script>
+
+<canvas ref="canvasRef" style="display:none;"></canvas>

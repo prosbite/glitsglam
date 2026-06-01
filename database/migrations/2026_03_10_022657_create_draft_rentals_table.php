@@ -22,6 +22,7 @@ return new class extends Migration
             $table->decimal('total_amount', 10, 2)->default(0);
             $table->text('notes')->nullable();
             $table->string('status')->default('unprocessed');
+            $table->string('rental_status')->default('for_pickup');
             $table->timestamps();
         });
     }
