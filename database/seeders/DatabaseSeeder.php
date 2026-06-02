@@ -18,23 +18,23 @@ class DatabaseSeeder extends Seeder
     {
         // Create admin account
         User::create([
-            'name' => 'Admin',
-            'email' => 'admin@admin.com',
+            'name' => 'Letty',
+            'email' => 'letty@admin.com',
             'password' => Hash::make('admin'),
             'role' => 'admin',
             'email_verified_at' => now(),
         ]);
 
-        // User::factory(10)->create();
+        // // User::factory(10)->create();
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // User::factory()->create([
+        //     'name' => 'Test User',
+        //     'email' => 'test@example.com',
+        // ]);
 
-        // Seed customers
-        $this->call([
-            CustomerSeeder::class,
-        ]);
+        // // Seed customers
+        // $this->call([
+        //     CustomerSeeder::class,
+        // ]);
     }
 }
