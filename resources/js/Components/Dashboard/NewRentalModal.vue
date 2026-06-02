@@ -121,7 +121,7 @@
                                 <label class="block text-sm font-medium text-gray-700">Social Media Link</label>
                                 <input
                                     v-model="form.customer.social_media_link"
-                                    type="tel"
+                                    type="text"
                                     class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
                                 >
                             </div>
@@ -129,7 +129,7 @@
                                 <label class="block text-sm font-medium text-gray-700">Affiliation</label>
                                 <input
                                     v-model="form.customer.affiliation"
-                                    type="tel"
+                                    type="text"
                                     class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
                                 >
                             </div>
@@ -423,7 +423,8 @@
                                                     </button>
                                                 </div>
                                                 <div v-if="idCameraActive" class="mt-3">
-                                                    <video autoplay playsinline ref="idVideoRef" class="w-full h-32 bg-black rounded"></video>
+                                                    <video autoplay playsinline muted ref="idVideoRef" class="w-full h-32 bg-black rounded"></video>
+                                                    <canvas ref="idCanvasRef" class="hidden"></canvas>
                                                     <div class="mt-2 space-x-2 flex">
                                                         <button type="button" @click="captureIDPhoto" class="flex-1 bg-green-600 text-white px-2 py-1 rounded text-sm">Capture</button>
                                                         <button type="button" @click="stopIDCamera" class="flex-1 bg-red-600 text-white px-2 py-1 rounded text-sm">Close</button>
@@ -576,7 +577,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import axios from 'axios';
 
 const props = defineProps({
@@ -846,17 +847,30 @@ const onIDPhotoChange = (event) => {
     reader.readAsDataURL(file);
 };
 
+const waitForVideoReady = (videoEl) => {
+    if (videoEl.readyState >= 2) {
+        return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+        const onLoaded = () => {
+            videoEl.removeEventListener('loadedmetadata', onLoaded);
+            resolve();
+        };
+        videoEl.addEventListener('loadedmetadata', onLoaded);
+    });
+};
+
 const startIDCamera = async () => {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
         idVideoStream.value = stream;
         idCameraActive.value = true;
 
-        setTimeout(() => {
-            if (idVideoRef.value) {
-                idVideoRef.value.srcObject = stream;
-            }
-        }, 0);
+        await nextTick();
+        if (idVideoRef.value) {
+            idVideoRef.value.srcObject = stream;
+            await idVideoRef.value.play().catch(() => {});
+        }
     } catch (error) {
         console.error('Error accessing camera:', error);
         idCameraActive.value = false;
@@ -872,17 +886,23 @@ const stopIDCamera = () => {
     idCameraActive.value = false;
 };
 
-const captureIDPhoto = () => {
+const captureIDPhoto = async () => {
     if (!idCanvasRef.value || !idVideoRef.value) return;
 
     const videoEl = idVideoRef.value;
     const canvasEl = idCanvasRef.value;
+
+    if (videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
+        await waitForVideoReady(videoEl);
+    }
+
+    canvasEl.width = videoEl.videoWidth || videoEl.clientWidth || 640;
+    canvasEl.height = videoEl.videoHeight || videoEl.clientHeight || 480;
     const ctx = canvasEl.getContext('2d');
-    canvasEl.width = videoEl.videoWidth;
-    canvasEl.height = videoEl.videoHeight;
-    ctx.drawImage(videoEl, 0, 0);
+    ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
 
     canvasEl.toBlob((blob) => {
+        if (!blob) return;
         const file = new File([blob], `id-${Date.now()}.jpg`, { type: 'image/jpeg' });
         form.value.customerID.photo = file;
         const reader = new FileReader();
@@ -969,6 +989,3 @@ watch(() => props.showModal, (newVal) => {
     }
 });
 </script>
-
-<canvas ref="canvasRef" style="display:none;"></canvas>
-<canvas ref="idCanvasRef" style="display:none;"></canvas>
