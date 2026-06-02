@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('draft_rentals', function (Blueprint $table) {
             $table->id();
-            $table->string('receipt_number')->unique();
+            $table->string('receipt_number')->unique()->nullable();
             $table->foreignId('customer_id')->constrained()->onDelete('cascade');
             $table->date('pickup_date');
             $table->date('return_date');

@@ -8,6 +8,18 @@
                 </h3>
 
                 <form @submit.prevent="submitRental" class="space-y-6">
+                    <div class="flex gap-2 justify-end items-center">
+                        <label class="text-sm font-medium text-gray-700">Receipt No.</label>
+                         <input
+                            v-model="form.receipt_number"
+                            @input="handleFirstNameInput"
+                            type="text"
+                            class="mt-1 border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                            placeholder=""
+                            required
+                        >
+
+                    </div>
                     <!-- Customer Information Section -->
                     <div class="bg-gray-50 rounded-lg p-4">
                         <h4 class="text-md font-semibold text-gray-800 mb-4">Customer Information</h4>
@@ -89,12 +101,11 @@
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700">Email</label>
+                                <label class="block text-sm font-medium text-gray-700">Address</label>
                                 <input
-                                    v-model="form.customer.email"
-                                    type="email"
+                                    v-model="form.customer.address"
+                                    type="text"
                                     class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-                                    required
                                 >
                             </div>
                             <div>
@@ -105,6 +116,54 @@
                                     class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
                                     required
                                 >
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Social Media Link</label>
+                                <input
+                                    v-model="form.customer.social_media_link"
+                                    type="tel"
+                                    class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                                >
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Affiliation</label>
+                                <input
+                                    v-model="form.customer.affiliation"
+                                    type="tel"
+                                    class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                                >
+                            </div>
+                        </div>
+
+                        <!-- ID Upload Section -->
+                        <div class="mt-6 pt-6 border-t border-gray-300">
+                            <h5 class="text-sm font-semibold text-gray-800 mb-4">Customer Identification</h5>
+                            <div class="flex items-start space-x-4">
+                                <div class="w-32">
+                                    <label class="block text-xs font-medium text-gray-600 mb-2">ID Photo</label>
+                                    <div class="flex flex-col space-y-2">
+                                        <input type="file" accept="image/*" capture="environment" @change="onIDPhotoChange" class="text-sm" />
+                                        <button type="button" @click="startIDCamera" class="text-sm bg-blue-100 hover:bg-blue-200 text-blue-800 px-3 py-2 rounded flex items-center justify-center">
+                                            📷 Camera
+                                        </button>
+                                    </div>
+                                    <div v-if="idCameraActive" class="mt-3">
+                                        <video autoplay playsinline ref="idVideoRef" class="w-full h-32 bg-black rounded"></video>
+                                        <div class="mt-2 space-x-2 flex">
+                                            <button type="button" @click="captureIDPhoto" class="flex-1 bg-green-600 text-white px-2 py-1 rounded text-sm">Capture</button>
+                                            <button type="button" @click="stopIDCamera" class="flex-1 bg-red-600 text-white px-2 py-1 rounded text-sm">Close</button>
+                                        </div>
+                                    </div>
+                                    <div v-if="form.customerID.photoPreview" class="mt-3">
+                                        <img :src="form.customerID.photoPreview" class="w-32 h-40 object-cover rounded border border-gray-300" />
+                                    </div>
+                                </div>
+                                <div class="flex-1">
+                                    <p class="text-sm text-gray-600 mb-2">Upload or capture a photo of the customer's ID (Front side)</p>
+                                    <div v-if="form.customerID.photo" class="bg-green-50 border border-green-200 rounded p-3">
+                                        <p class="text-sm text-green-800">✓ ID photo uploaded</p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -158,7 +217,7 @@
                                 </div>
                                 <div class="flex-1">
                                     <label class="block text-sm font-medium text-gray-700">Description</label>
-                                    <input v-model="item.description" type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Item description" />
+                                    <input v-model="item.description" required type="text" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Item description" />
                                     <div class="mt-2 text-right">
                                         <button type="button" @click="removeItem(index)" class="text-red-600 hover:underline">Remove</button>
                                     </div>
@@ -350,6 +409,38 @@
                                             >
                                         </div>
                                     </div>
+
+                                    <!-- ID Upload Section -->
+                                    <div class="mt-6 pt-6 border-t border-gray-300">
+                                        <h5 class="text-sm font-semibold text-gray-800 mb-4">Customer Identification</h5>
+                                        <div class="flex items-start space-x-4">
+                                            <div class="w-32">
+                                                <label class="block text-xs font-medium text-gray-600 mb-2">ID Photo</label>
+                                                <div class="flex flex-col space-y-2">
+                                                    <input type="file" accept="image/*" capture="environment" @change="onIDPhotoChange" class="text-sm" />
+                                                    <button type="button" @click="startIDCamera" class="text-sm bg-blue-100 hover:bg-blue-200 text-blue-800 px-3 py-2 rounded flex items-center justify-center">
+                                                        📷 Camera
+                                                    </button>
+                                                </div>
+                                                <div v-if="idCameraActive" class="mt-3">
+                                                    <video autoplay playsinline ref="idVideoRef" class="w-full h-32 bg-black rounded"></video>
+                                                    <div class="mt-2 space-x-2 flex">
+                                                        <button type="button" @click="captureIDPhoto" class="flex-1 bg-green-600 text-white px-2 py-1 rounded text-sm">Capture</button>
+                                                        <button type="button" @click="stopIDCamera" class="flex-1 bg-red-600 text-white px-2 py-1 rounded text-sm">Close</button>
+                                                    </div>
+                                                </div>
+                                                <div v-if="form.customerID.photoPreview" class="mt-3">
+                                                    <img :src="form.customerID.photoPreview" class="w-32 h-40 object-cover rounded border border-gray-300" />
+                                                </div>
+                                            </div>
+                                            <div class="flex-1">
+                                                <p class="text-sm text-gray-600 mb-2">Upload or capture a photo of the customer's ID (Front side)</p>
+                                                <div v-if="form.customerID.photo" class="bg-green-50 border border-green-200 rounded p-3">
+                                                    <p class="text-sm text-green-800">✓ ID photo uploaded</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- Rental Dates Section -->
@@ -465,8 +556,7 @@
                 <!-- Modal Footer -->
                 <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
                     <button
-                        type="button"
-                        @click="submitRental"
+                        type="submit"
                         class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm"
                         :disabled="!isFormValid"
                     >
@@ -514,12 +604,20 @@ const createEmptyPayment = () => ({
 });
 
 const createInitialForm = () => ({
+    receipt_number: '',
     customer: {
         id: null,
         firstName: '',
         lastName: '',
+        phone: '',
         email: '',
-        phone: ''
+        address: '',
+        affiliation: '',
+        social_media_link: ''
+    },
+    customerID: {
+        photo: null,
+        photoPreview: null
     },
     pickupDate: '',
     returnDate: '',
@@ -593,6 +691,9 @@ const selectCustomer = (customer, type) => {
     form.value.customer.firstName = customer.first_name;
     form.value.customer.lastName = customer.last_name;
     form.value.customer.phone = customer.contact_number || '';
+    form.value.customer.address = customer.address || '';
+    form.value.customer.affiliation = customer.affiliation || '';
+    form.value.customer.social_media_link = customer.social_media_link || '';
 
     // Close dropdowns
     showFirstNameDropdown.value = false;
@@ -632,11 +733,12 @@ const rentalDays = computed(() => {
 });
 
 const isFormValid = computed(() => {
-    const hasCustomer = form.value.customer.firstName && form.value.customer.lastName && form.value.customer.email && form.value.customer.phone;
+    const hasCustomer = form.value.customer.firstName && form.value.customer.lastName && form.value.customer.address && form.value.customer.phone;
     const hasDates = form.value.pickupDate && form.value.returnDate;
     const hasItems = form.value.items.length > 0;
     const hasPayments = form.value.payments.length > 0 && form.value.payments.every(p => p.amount > 0 && (p.type === 'deposit' || p.type === 'full'));
-    return hasCustomer && hasDates && hasItems && hasPayments;
+    const hasIDPhoto = form.value.customerID.photo !== null;
+    return hasCustomer && hasDates && hasItems && hasPayments && hasIDPhoto;
 });
 
 const addItemRow = () => {
@@ -672,6 +774,12 @@ const videoStream = ref(null);
 const videoRef = ref(null);
 const canvasRef = ref(null);
 const currentCameraIndex = ref(null);
+
+// ID Camera capture state
+const idCameraActive = ref(false);
+const idVideoStream = ref(null);
+const idVideoRef = ref(null);
+const idCanvasRef = ref(null);
 
 const startCamera = async (index) => {
     try {
@@ -726,20 +834,88 @@ const capturePhoto = () => {
     stopCamera();
 };
 
+// ID Photo capture methods
+const onIDPhotoChange = (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    form.value.customerID.photo = file;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        form.value.customerID.photoPreview = e.target.result;
+    };
+    reader.readAsDataURL(file);
+};
+
+const startIDCamera = async () => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        idVideoStream.value = stream;
+        idCameraActive.value = true;
+
+        setTimeout(() => {
+            if (idVideoRef.value) {
+                idVideoRef.value.srcObject = stream;
+            }
+        }, 0);
+    } catch (error) {
+        console.error('Error accessing camera:', error);
+        idCameraActive.value = false;
+        alert('Unable to access camera. Please check permissions.');
+    }
+};
+
+const stopIDCamera = () => {
+    if (idVideoStream.value) {
+        idVideoStream.value.getTracks().forEach(track => track.stop());
+    }
+    idVideoStream.value = null;
+    idCameraActive.value = false;
+};
+
+const captureIDPhoto = () => {
+    if (!idCanvasRef.value || !idVideoRef.value) return;
+
+    const videoEl = idVideoRef.value;
+    const canvasEl = idCanvasRef.value;
+    const ctx = canvasEl.getContext('2d');
+    canvasEl.width = videoEl.videoWidth;
+    canvasEl.height = videoEl.videoHeight;
+    ctx.drawImage(videoEl, 0, 0);
+
+    canvasEl.toBlob((blob) => {
+        const file = new File([blob], `id-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        form.value.customerID.photo = file;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            form.value.customerID.photoPreview = e.target.result;
+        };
+        reader.readAsDataURL(blob);
+    });
+    stopIDCamera();
+};
+
 const closeModal = () => {
     closeDropdowns();
+    stopIDCamera();
     emit('close');
 };
 
 const submitRental = () => {
     if (isFormValid.value) {
         const payload = {
+            receipt_number: form.value.receipt_number,
             customer: {
                 id: form.value.customer.id,
                 firstName: form.value.customer.firstName,
                 lastName: form.value.customer.lastName,
                 email: form.value.customer.email,
                 phone: form.value.customer.phone,
+                address: form.value.customer.address,
+                affiliation: form.value.customer.affiliation,
+                social_media_link: form.value.customer.social_media_link
+            },
+            customerID: {
+                photo: form.value.customerID.photoPreview || null
             },
             pickupDate: form.value.pickupDate,
             returnDate: form.value.returnDate,
@@ -783,6 +959,7 @@ const resetForm = () => {
     showFirstNameDropdown.value = false;
     showLastNameDropdown.value = false;
     stopCamera();
+    stopIDCamera();
 };
 
 // Reset form when modal is closed
@@ -794,3 +971,4 @@ watch(() => props.showModal, (newVal) => {
 </script>
 
 <canvas ref="canvasRef" style="display:none;"></canvas>
+<canvas ref="idCanvasRef" style="display:none;"></canvas>

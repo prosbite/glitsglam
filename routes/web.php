@@ -92,6 +92,8 @@ Route::middleware('auth')->group(function () {
     // Draft Rentals
     Route::get('/api/draft-rentals', [\App\Http\Controllers\DraftRentalController::class, 'index']);
     Route::get('/api/draft-rentals/{draft}', [\App\Http\Controllers\DraftRentalController::class, 'show']);
+    Route::patch('/api/draft-rentals/{draft}/confirm-pickup', [\App\Http\Controllers\DraftRentalController::class, 'confirmPickup']);
+    Route::patch('/api/draft-rentals/{draft}/confirm-return', [\App\Http\Controllers\DraftRentalController::class, 'confirmReturn']);
     Route::post('/api/draft-rentals', [\App\Http\Controllers\DraftRentalController::class, 'store'])->name('api.draft-rentals.store');
 });
 

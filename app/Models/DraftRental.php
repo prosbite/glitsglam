@@ -21,6 +21,7 @@ class DraftRental extends Model
         'total_amount',
         'notes',
         'status',
+        'rental_status',
     ];
 
     protected $casts = [

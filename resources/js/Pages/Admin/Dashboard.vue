@@ -13,7 +13,8 @@ const showNewRentalModal = ref(false);
 const tabs = [
     { id: 'drafts', name: 'Draft Rentals' },
     { id: 'pickups', name: 'For Pick-ups' },
-    { id: 'returns', name: 'For Returns' }
+    { id: 'returns', name: 'For Returns' },
+    { id: 'completed', name: 'Completed Rentals' }
 ];
 
 const openNewRentalModal = () => {
@@ -145,55 +146,19 @@ const handleRentalSubmit = (rentalData) => {
                 <!-- For Pick-ups Tab -->
                 <div v-else-if="activeTab === 'pickups'" class="animate-fadeIn">
                     <h3 class="text-lg font-semibold text-gray-900 mb-4">For Pick-ups</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
-                            <thead>
-                                <tr class="border-b border-gray-200">
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Rental ID</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Customer</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Pickup Date</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Status</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                    <td class="py-3 px-4 text-gray-900">No data</td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <DraftRentalsTable status="for_pickup" />
                 </div>
 
                 <!-- For Returns Tab -->
                 <div v-else-if="activeTab === 'returns'" class="animate-fadeIn">
                     <h3 class="text-lg font-semibold text-gray-900 mb-4">For Returns</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
-                            <thead>
-                                <tr class="border-b border-gray-200">
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Rental ID</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Customer</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Return Date</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Status</th>
-                                    <th class="text-left py-3 px-4 font-medium text-gray-700">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="border-b border-gray-100 hover:bg-gray-50">
-                                    <td class="py-3 px-4 text-gray-900">No data</td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                    <td class="py-3 px-4 text-gray-500"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <DraftRentalsTable status="for_return" />
+                </div>
+
+                <!-- Completed Rentals Tab -->
+                <div v-else-if="activeTab === 'completed'" class="animate-fadeIn">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">Completed Rentals</h3>
+                    <DraftRentalsTable status="completed" />
                 </div>
             </div>
         </div>

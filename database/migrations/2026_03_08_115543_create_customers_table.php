@@ -19,9 +19,11 @@ return new class extends Migration
             $table->string('last_name')->index();
 
             $table->string('contact_number')->nullable();
+            $table->string('email')->nullable()->unique();
             $table->string('address')->nullable();
+            $table->string('affiliation')->nullable();
             $table->string('social_media_link')->nullable();
-
+            $table->string('identification')->nullable();
             $table->json('detail_info')->nullable();
             $table->boolean('is_blacklisted')->default(false);
             $table->text('admin_notes')->nullable();

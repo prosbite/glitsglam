@@ -18,7 +18,10 @@ class Customer extends Model
         'social_media_link',
         'detail_info',
         'is_blacklisted',
+        'email',
+        'affiliation',
         'admin_notes',
+        'identification',
     ];
 
     protected $casts = [

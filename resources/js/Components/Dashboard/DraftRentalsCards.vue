@@ -45,15 +45,23 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import axios from 'axios';
+
+const props = defineProps({
+    status: {
+        type: String,
+        default: null,
+    },
+});
 
 const rentals = ref([]);
 const meta = ref({ current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null });
 
 const fetchPage = async (page = 1) => {
     try {
-        const res = await axios.get(`/api/draft-rentals?page=${page}`);
+        const statusQuery = props.status ? `&status=${encodeURIComponent(props.status)}` : '';
+        const res = await axios.get(`/api/draft-rentals?page=${page}${statusQuery}`);
         rentals.value = res.data.data || [];
         meta.value = res.data.meta || { current_page: 1, last_page: 1 };
     } catch (e) {
@@ -68,6 +76,8 @@ const goToPage = (page) => {
 };
 
 onMounted(() => fetchPage(1));
+
+watch(() => props.status, () => fetchPage(1));
 </script>
 
 <style scoped></style>

@@ -42,6 +42,7 @@ class CustomerController extends Controller
             'address' => 'nullable|string|max:255',
             'social_media_link' => 'nullable|string|max:255',
             'detail_info' => 'nullable|json',
+            'email' => 'nullable|email|unique:customers,email',
             'admin_notes' => 'nullable|string',
         ]);
 
