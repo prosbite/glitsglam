@@ -2,14 +2,18 @@
 import axios from 'axios';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import NewRentalModal from '@/Components/Dashboard/NewRentalModal.vue';
+import { useToast } from 'vue-toastification';
+
+const toast = useToast();
 
 const handleSubmit = async (payload) => {
     try {
         await axios.post(route('api.draft-rentals.store'), payload);
+        window.location.href = '/dashboard';
     } catch (error) {
         console.error('Failed to save draft rental:', error);
-    } finally {
-        window.location.href = '/dashboard';
+        const message = error?.response?.data?.message || error?.message || 'Failed to save draft rental';
+        toast.error(message);
     }
 };
 </script>

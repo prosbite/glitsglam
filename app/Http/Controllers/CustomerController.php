@@ -25,7 +25,7 @@ class CustomerController extends Controller
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->limit($limit)
-            ->get(['id', 'first_name', 'last_name', 'contact_number', 'address']);
+            ->get();
 
         return response()->json($customers);
     }
